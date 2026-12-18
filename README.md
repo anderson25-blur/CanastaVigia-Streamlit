@@ -1,1 +1,0 @@
-Puedes colocar aquí `analysis.json` descargado de `src/data/analysis.json` del repositorio fuente. Si el archivo está presente, la aplicación lo utilizará localmente y no necesitará solicitar ese JSON en cada ejecución.
