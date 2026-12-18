@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import html as html_lib
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import plotly.io as pio
 import requests
 import streamlit as st
 
@@ -27,31 +29,243 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
-    html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
-    .stApp { background: #f7f8f4; }
-    [data-testid="stSidebar"] { background: #123b32; }
-    [data-testid="stSidebar"] * { color: #f5f5ed !important; }
-    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #d4e2d9 !important; }
-    .brand { font-family: 'Manrope', sans-serif; font-size: 1.55rem; font-weight: 800; color: #153f34; letter-spacing: -0.04em; }
-    .brand span { color: #d9774f; }
-    .eyebrow { color: #648173; text-transform: uppercase; letter-spacing: .13em; font-size: .72rem; font-weight: 700; }
-    .hero { background: linear-gradient(125deg,#153f34 0%,#205c49 62%,#6b8d64 100%); padding: 2.2rem 2.4rem; border-radius: 22px; color: #fff; margin: .5rem 0 1.5rem 0; }
-    .hero h1 { color: white; font-family: 'Manrope',sans-serif; font-size: clamp(2rem,4vw,3.2rem); line-height: 1.05; margin: .3rem 0 .7rem 0; }
-    .hero p { color: #e5eee8; max-width: 850px; font-size: 1.02rem; }
-    .panel { background: white; border: 1px solid #e3e9e1; padding: 1.1rem 1.25rem; border-radius: 16px; }
-    .note { background: #edf4ee; border-left: 4px solid #4a8067; padding: .85rem 1rem; border-radius: 8px; color: #29483c; }
-    .warn { background: #fff5e8; border-left: 4px solid #df9a3e; padding: .85rem 1rem; border-radius: 8px; color: #65451b; }
-    div[data-testid="stMetric"] { background: #fff; border: 1px solid #e4eae2; padding: 14px 16px; border-radius: 14px; }
-    div[data-testid="stMetricLabel"] { color: #60786d; }
-    h1,h2,h3 { font-family: 'Manrope', sans-serif; color: #173f34; }
-    .small-muted { color: #6e7f75; font-size: .85rem; }
-    a { color: #276b50 !important; }
-    [data-testid="stSidebar"] a { color: #f5f5ed !important; }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+    :root {
+      --cream: #f6f3ea;
+      --paper: #fcfaf5;
+      --forest: #0e3b32;
+      --forest-deep: #092923;
+      --leaf: #1f6f54;
+      --sage: #7fb069;
+      --harvest: #e8a33d;
+      --terracotta: #d9774f;
+      --ink: #152720;
+      --muted: #5f7068;
+      --line: #e3dfd3;
+      --cloud: #eef0ea;
+      --shadow-card: 0 14px 34px -24px rgba(14, 59, 50, .30);
+    }
+
+    html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
+    .stApp {
+      color: var(--ink);
+      background-color: var(--cream);
+      background-image:
+        radial-gradient(1100px 520px at 105% -5%, rgba(232,163,61,.11), transparent 62%),
+        radial-gradient(900px 480px at -10% 10%, rgba(127,176,105,.13), transparent 58%);
+      background-attachment: fixed;
+    }
+    [data-testid="stAppViewContainer"] { background: transparent; }
+    [data-testid="stHeader"] { background: rgba(246,243,234,.72); }
+    [data-testid="stMainBlockContainer"], .main .block-container {
+      max-width: 1260px;
+      padding-top: 2.4rem;
+      padding-bottom: 3.6rem;
+      padding-left: clamp(1.1rem, 3vw, 2.6rem);
+      padding-right: clamp(1.1rem, 3vw, 2.6rem);
+    }
+
+    /* Navegación oscura inspirada en el layout React original */
+    section[data-testid="stSidebar"] {
+      background-color: var(--forest) !important;
+      background-image:
+        radial-gradient(260px 240px at 105% 0%, rgba(127,176,105,.15), transparent 70%),
+        radial-gradient(260px 240px at -15% 100%, rgba(232,163,61,.10), transparent 68%);
+      border-right: 1px solid rgba(255,255,255,.08);
+      min-width: 280px;
+      max-width: 280px;
+    }
+    section[data-testid="stSidebar"] > div { background: transparent; }
+    [data-testid="stSidebar"] p,
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] span,
+    [data-testid="stSidebar"] small { color: #f6f3ea; }
+    [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { color: rgba(246,243,234,.52) !important; }
+    [data-testid="stSidebar"] hr { border-color: rgba(255,255,255,.13); }
+    .sidebar-brand {
+      font-family: 'Sora', sans-serif;
+      font-size: 1.62rem;
+      line-height: 1.1;
+      font-weight: 800;
+      color: var(--cream);
+      letter-spacing: -.055em;
+      padding: .2rem 0 .25rem;
+    }
+    .sidebar-brand span { color: var(--terracotta) !important; }
+    .sidebar-kicker {
+      color: rgba(246,243,234,.48) !important;
+      font: 500 .62rem 'IBM Plex Mono', monospace;
+      letter-spacing: .16em;
+      margin-top: .4rem;
+      text-transform: uppercase;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] > label {
+      color: rgba(246,243,234,.48) !important;
+      font: 500 .62rem 'IBM Plex Mono', monospace;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      margin: 1rem 0 .45rem;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] { gap: .28rem; }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] {
+      border-radius: 12px;
+      padding: .52rem .58rem;
+      margin: 0;
+      transition: background .18s ease;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:hover {
+      background: rgba(255,255,255,.065);
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] p {
+      font: 500 .83rem 'Sora', sans-serif;
+      color: rgba(246,243,234,.88) !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"] div:first-child {
+      border-color: rgba(246,243,234,.36) !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) {
+      background: rgba(255,255,255,.105);
+      box-shadow: inset 3px 0 0 var(--harvest);
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label[data-baseweb="radio"]:has(input:checked) p {
+      color: #fff !important;
+      font-weight: 700;
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] input:checked + div { background: var(--harvest) !important; border-color: var(--harvest) !important; }
+    .sidebar-progress {
+      background: rgba(255,255,255,.065);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 16px;
+      padding: .9rem .95rem;
+      margin-top: 1.35rem;
+    }
+    .sidebar-progress-head { display:flex; justify-content:space-between; color:rgba(246,243,234,.78); font-size:.72rem; }
+    .sidebar-progress-track { height:6px; background:rgba(255,255,255,.11); border-radius:99px; overflow:hidden; margin:.65rem 0 .48rem; }
+    .sidebar-progress-fill { height:100%; background:linear-gradient(90deg,var(--sage),var(--harvest)); border-radius:99px; }
+    .sidebar-progress-foot { color:rgba(246,243,234,.43); font-size:.64rem; }
+    .sidebar-meta { color:rgba(246,243,234,.54); font-size:.72rem; line-height:1.55; }
+
+    h1, h2, h3, h4 { font-family: 'Sora', sans-serif !important; color: var(--forest) !important; letter-spacing: -.035em; }
+    h1 { font-weight: 700 !important; }
+    h2 { font-weight: 650 !important; }
+    h3 { font-weight: 650 !important; }
+    p, li { color: rgba(21,39,32,.86); }
+    a { color: var(--leaf) !important; }
+    a:hover { color: var(--terracotta) !important; }
+    [data-testid="stSidebar"] a { color: var(--cream) !important; }
+
+    .brand { font-family:'Sora',sans-serif; font-size:1.55rem; font-weight:800; color:var(--forest); letter-spacing:-.05em; }
+    .brand span { color:var(--terracotta); }
+    .eyebrow {
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      gap: .55rem;
+      text-transform: uppercase;
+      letter-spacing: .17em;
+      font: 500 .66rem 'IBM Plex Mono', monospace;
+    }
+    .chapter-pill {
+      display:inline-flex; align-items:center; justify-content:center;
+      min-width:1.8rem; height:1.45rem; padding:0 .35rem;
+      border-radius:999px; background:var(--forest); color:var(--cream);
+      font:500 .65rem 'IBM Plex Mono',monospace; letter-spacing:0;
+    }
+    .page-header { margin:.25rem 0 2.1rem; max-width:850px; }
+    .page-header h1 { font-size:clamp(2rem,3.5vw,2.85rem); line-height:1.08; margin:.85rem 0 .7rem; }
+    .page-header p { color:var(--muted); max-width:760px; font-size:.96rem; line-height:1.8; margin:0; }
+
+    .home-kicker {
+      display:inline-flex; align-items:center; gap:.55rem;
+      padding:.42rem .78rem; border:1px solid var(--line); border-radius:999px;
+      color:var(--forest); background:rgba(255,255,255,.68); box-shadow:0 5px 18px -15px rgba(14,59,50,.5);
+      font:500 .65rem 'IBM Plex Mono',monospace; letter-spacing:.07em;
+    }
+    .home-title {
+      font:700 clamp(3.45rem,6vw,5.4rem)/.96 'Sora',sans-serif;
+      color:var(--forest); letter-spacing:-.075em; margin:.95rem 0 1.2rem;
+    }
+    .home-title .accent { color:var(--terracotta); position:relative; }
+    .home-title .accent:after {
+      content:''; position:absolute; height:5px; left:0; right:0; bottom:-.13em;
+      border-radius:100%; background:var(--harvest); transform:rotate(-1.3deg); opacity:.92;
+    }
+    .home-lead { font:600 clamp(1.1rem,2vw,1.45rem)/1.35 'Sora',sans-serif; color:rgba(14,59,50,.88); max-width:610px; }
+    .home-copy { color:var(--muted); font-size:.92rem; line-height:1.85; max-width:650px; margin-top:.8rem; }
+    .home-meta { color:var(--muted); font-size:.74rem; display:flex; flex-wrap:wrap; gap:.7rem 1rem; margin-top:1.1rem; }
+    .home-meta span { display:inline-flex; align-items:center; gap:.35rem; }
+    .surface-card, .panel {
+      background:rgba(255,255,255,.86);
+      border:1px solid var(--line);
+      border-radius:24px;
+      box-shadow:var(--shadow-card);
+      backdrop-filter:blur(8px);
+      padding:1.15rem 1.25rem;
+    }
+    .surface-card-title { font:600 1.05rem 'Sora',sans-serif; color:var(--forest); margin-top:.2rem; }
+    .surface-eyebrow { color:var(--muted); font:500 .62rem 'IBM Plex Mono',monospace; text-transform:uppercase; letter-spacing:.15em; }
+    .note {
+      background:#eaf3ee; border:1px solid rgba(31,111,84,.18); border-left:4px solid var(--leaf);
+      padding:.9rem 1.05rem; border-radius:14px; color:#29483c; line-height:1.65;
+    }
+    .warn {
+      background:#fcf3e3; border:1px solid rgba(232,163,61,.25); border-left:4px solid var(--harvest);
+      padding:.9rem 1.05rem; border-radius:14px; color:#6f4a10; line-height:1.65;
+    }
+    div[data-testid="stMetric"] {
+      background:rgba(255,255,255,.88); border:1px solid var(--line); border-radius:18px;
+      padding:1rem 1.05rem; box-shadow:var(--shadow-card); min-height:105px;
+    }
+    div[data-testid="stMetricLabel"] { color:var(--muted); font-size:.72rem; font-weight:600; letter-spacing:.04em; }
+    div[data-testid="stMetricValue"] { color:var(--forest); font:650 1.7rem 'Sora',sans-serif; letter-spacing:-.045em; }
+    div[data-testid="stMetricDelta"] { font-size:.72rem; }
+    [data-testid="stDataFrame"], [data-testid="stTable"] { border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+    [data-testid="stExpander"] { background:rgba(255,255,255,.72); border:1px solid var(--line); border-radius:15px; }
+    [data-testid="stTabs"] [data-baseweb="tab-list"] { gap:.35rem; border-bottom:1px solid var(--line); }
+    [data-testid="stTabs"] button[role="tab"] { font-family:'Sora',sans-serif; color:var(--muted); padding:.7rem 1rem; }
+    [data-testid="stTabs"] button[role="tab"][aria-selected="true"] { color:var(--forest); border-bottom-color:var(--harvest); }
+    [data-testid="stTextInput"] input, [data-testid="stSelectbox"] div[data-baseweb="select"] > div,
+    [data-testid="stMultiSelect"] div[data-baseweb="select"] > div { border-color:var(--line); border-radius:12px; background:#fff; }
+    [data-testid="stButton"] button, [data-testid="stDownloadButton"] button {
+      border-radius:13px; border:1px solid var(--line); font-family:'Inter',sans-serif; font-weight:650;
+      transition:all .18s ease;
+    }
+    [data-testid="stButton"] button[kind="primary"] { background:var(--forest); color:var(--cream); border-color:var(--forest); }
+    [data-testid="stButton"] button[kind="primary"]:hover { background:var(--leaf); border-color:var(--leaf); }
+    [data-testid="stVerticalBlockBorderWrapper"] { background:rgba(255,255,255,.82); border:1px solid var(--line); border-radius:24px; box-shadow:var(--shadow-card); }
+    [data-testid="stPlotlyChart"] { background:transparent; }
+    [data-testid="stHorizontalBlock"] { gap:1rem; }
+    .small-muted { color:var(--muted); font-size:.84rem; line-height:1.7; }
+    .section-label { color:var(--muted); text-transform:uppercase; letter-spacing:.14em; font:500 .65rem 'IBM Plex Mono',monospace; }
+    .stCaption, [data-testid="stCaptionContainer"] { color:var(--muted) !important; }
+    hr { border-color:var(--line); }
+
+    @media (max-width: 900px) {
+      section[data-testid="stSidebar"] { min-width:0; max-width:none; }
+      .home-title { font-size:3.5rem; }
+      .main .block-container { padding-top:1.5rem; }
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
+
+# Plantilla coherente con el sistema visual del proyecto React original.
+pio.templates["canastavigia"] = go.layout.Template(
+    layout=go.Layout(
+        font=dict(family="Inter, sans-serif", color="#41534b", size=12),
+        title=dict(font=dict(family="Sora, sans-serif", color="#0e3b32", size=17)),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        colorway=["#1f6f54", "#d9774f", "#e8a33d", "#7fb069", "#3a7ca5", "#a63d40", "#6b5b95", "#b56576"],
+        xaxis=dict(showgrid=False, zeroline=False, linecolor="#e3dfd3", tickfont=dict(color="#5f7068")),
+        yaxis=dict(showgrid=True, gridcolor="#ece8df", zeroline=False, linecolor="#e3dfd3", tickfont=dict(color="#5f7068")),
+        legend=dict(bgcolor="rgba(255,255,255,0)", font=dict(color="#41534b")),
+        margin=dict(l=12, r=16, t=54, b=12),
+    )
+)
+px.defaults.template = "canastavigia"
 
 
 @st.cache_data(ttl=3600, show_spinner="Cargando resultados de CanastaVigía...")
@@ -87,7 +301,22 @@ def metric_card(label: str, value: str, help_text: str | None = None) -> None:
 
 
 def section_intro(title: str, subtitle: str) -> None:
-    st.markdown(f"<div class='eyebrow'>CanastaVigía · Caso 4</div><h1>{title}</h1><p class='small-muted'>{subtitle}</p>", unsafe_allow_html=True)
+    chapter_map = {
+        "Contexto del caso": ("02", "Contexto"),
+        "Explorador de precios": ("03", "Datos"),
+        "Metodología": ("04", "Metodología"),
+        "Laboratorio de Machine Learning": ("05", "Clustering"),
+        "Sensibilidad y robustez": ("06", "Sensibilidad"),
+        "Conclusiones y decisiones de arquitectura": ("07", "Conclusiones"),
+    }
+    number, label = chapter_map.get(title, ("00", "CanastaVigía"))
+    safe_title = html_lib.escape(title)
+    safe_subtitle = html_lib.escape(subtitle)
+    st.markdown(
+        f"<header class='page-header'><div class='eyebrow'><span class='chapter-pill'>{number}</span> Capítulo {number} · {label}</div>"
+        f"<h1>{safe_title}</h1><p>{safe_subtitle}</p></header>",
+        unsafe_allow_html=True,
+    )
 
 
 def scenario_label(sid: str) -> str:
@@ -157,67 +386,118 @@ products = ANALYSIS["products"]
 scenarios = ANALYSIS["scenarios"]
 
 with st.sidebar:
-    st.markdown("<div style='font-family:Manrope;font-size:1.55rem;font-weight:800;color:#fff'>Canasta<span style='color:#e7a34b'>Vigía</span></div>", unsafe_allow_html=True)
-    st.caption("MONITOREO · ANÁLISIS · MACHINE LEARNING")
-    st.divider()
-    page = st.radio(
-        "NAVEGACIÓN",
-        ["Inicio", "Contexto", "Explorador de datos", "Metodología", "Laboratorio ML", "Sensibilidad y robustez", "Conclusiones"],
-        label_visibility="collapsed",
+    st.markdown("<div class='sidebar-brand'>Canasta<span>Vigía</span></div><div class='sidebar-kicker'>Monitoreo · Análisis · Machine Learning</div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:1.1rem'></div>", unsafe_allow_html=True)
+    nav = {
+        "01  Portada": "Inicio",
+        "02  Contexto": "Contexto",
+        "03  Explorador de datos": "Explorador de datos",
+        "04  Metodología": "Metodología",
+        "05  Laboratorio ML": "Laboratorio ML",
+        "06  Sensibilidad": "Sensibilidad y robustez",
+        "07  Conclusiones": "Conclusiones",
+    }
+    selected_nav = st.radio(
+        "RUTA DEL CASO",
+        list(nav.keys()),
+        index=0,
+        label_visibility="visible",
     )
-    st.divider()
-    st.markdown("**CASO ANALÍTICO 04**")
-    st.caption("Precios mayorista y minorista · Mercado Modelo de Piura")
-    st.markdown(f"<span style='font-size:.78rem;color:#c8d9ce'>Datos: {quality['firstDate']} — {quality['lastDate']}</span>", unsafe_allow_html=True)
-    st.markdown("<br>", unsafe_allow_html=True)
-    st.markdown(f"[Repositorio GitHub]({REPO_URL})")
-    st.markdown(f"[Fuente de datos]({SOURCE_URL})")
+    page = nav[selected_nav]
+    visited = st.session_state.get("canasta_visited", ["Inicio"])
+    if page not in visited:
+        visited.append(page)
+    st.session_state["canasta_visited"] = visited
+    completed = len(visited)
+    progress_pct = int(completed / len(nav) * 100)
+    st.markdown(
+        f"<div class='sidebar-progress'><div class='sidebar-progress-head'><span>Tu avance</span><b>{completed}/7</b></div>"
+        f"<div class='sidebar-progress-track'><div class='sidebar-progress-fill' style='width:{progress_pct}%'></div></div>"
+        f"<div class='sidebar-progress-foot'>{'Recorrido completo' if completed == 7 else 'Capítulos visitados en esta sesión'}</div></div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown("<div style='height:.8rem'></div><div class='sidebar-meta'><b>CASO ANALÍTICO 04</b><br>Precios mayorista y minorista<br>Mercado Modelo de Piura</div>", unsafe_allow_html=True)
+    st.caption(f"Datos: {quality['firstDate']} — {quality['lastDate']}")
+    st.markdown("<div style='height:.25rem'></div>", unsafe_allow_html=True)
+    st.markdown(f"[↗ Repositorio GitHub]({REPO_URL})  ", unsafe_allow_html=True)
+    st.markdown(f"[↗ Fuente de datos abiertos]({SOURCE_URL})", unsafe_allow_html=True)
 
 # ─────────────────────────────────────────────────────────────────────────────
 # INICIO
 # ─────────────────────────────────────────────────────────────────────────────
 if page == "Inicio":
-    st.markdown(
-        "<div class='hero'><div style='font-size:.78rem;letter-spacing:.16em;font-weight:700;color:#c7dfd0'>CASO 4 · MACHINE LEARNING APLICADO</div>"
-        "<h1>CanastaVigía</h1><p>Monitoreo estacional de precios y volatilidad de la canasta básica. Una aplicación analítica para explorar patrones, comparar algoritmos y evaluar la estabilidad de los grupos de productos.</p></div>",
-        unsafe_allow_html=True,
-    )
     k = ANALYSIS["meta"]["recommendedK"]
-    labels = scenarios["base"]["kmeans"]["byK"][str(k)]["labels"]
-    counts = pd.Series(labels).value_counts().sort_index()
-    stable_count = sum(1 for x in ANALYSIS["sensitivity"]["productAssignments"] if x["stable"])
+    base = scenarios["base"]
+    labels = base["kmeans"]["byK"][str(k)]["labels"]
+    counts = pd.Series(labels).value_counts().reindex(range(k), fill_value=0).sort_index()
+    stable_count = sum(1 for item in ANALYSIS["sensitivity"]["productAssignments"] if item["stable"])
+
+    hero_left, hero_right = st.columns([1.08, .92], gap="large")
+    with hero_left:
+        st.markdown("<div class='home-kicker'>✦ &nbsp; CASO 4 · MACHINE LEARNING NO SUPERVISADO &nbsp; · &nbsp; 2024—2026</div>", unsafe_allow_html=True)
+        st.markdown("<div class='home-title'>Canasta<span class='accent'>Vigía</span></div>", unsafe_allow_html=True)
+        st.markdown("<div class='home-lead'>Monitoreo estacional de precios y volatilidad de la canasta básica.</div>", unsafe_allow_html=True)
+        st.markdown(
+            "<div class='home-copy'>Un recorrido interactivo por <b>7.464 precios reales</b> del Mercado Modelo de Piura. "
+            "Convertimos series de precios en patrones de volatilidad y aplicamos K-Means, AGNES y KNN para identificar "
+            "qué productos forman la canasta esencial y qué tan estables son esos grupos ante valores atípicos.</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            "<div class='home-meta'><span>⌖ Mercado Modelo de Piura</span><span>◷ Ene 2024 — Mar 2026</span>"
+            f"<span><a href='{SOURCE_URL}' target='_blank'>Datos abiertos ODC-BY ↗</a></span></div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown("<div style='height:.55rem'></div><div class='small-muted'>Selecciona un capítulo en la navegación lateral para comenzar el recorrido.</div>", unsafe_allow_html=True)
+
+    with hero_right:
+        with st.container(border=True):
+            st.markdown("<div class='surface-eyebrow'>Índice mensual minorista</div><div class='surface-card-title'>Pulso de la canasta</div>", unsafe_allow_html=True)
+            monthly = pd.DataFrame(ANALYSIS["indexSeries"]["overall"])
+            monthly["Mes"] = pd.to_datetime(monthly["month"])
+            fig = px.area(monthly, x="Mes", y="value", markers=True)
+            fig.update_traces(line=dict(color="#1f6f54", width=2.7), fillcolor="rgba(127,176,105,.17)", marker=dict(size=5, color="#e8a33d"))
+            fig.update_layout(height=250, margin=dict(l=2, r=6, t=12, b=2), yaxis_title="Índice · base 100", xaxis_title="", showlegend=False)
+            st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
+            mini1, mini2, mini3 = st.columns(3)
+            with mini1:
+                st.markdown("<div class='section-label'>Fechas</div><b style='color:#0e3b32'>151</b><div class='small-muted'>cortes</div>", unsafe_allow_html=True)
+            with mini2:
+                st.markdown("<div class='section-label'>Categorías</div><b style='color:#0e3b32'>8</b><div class='small-muted'>grupos</div>", unsafe_allow_html=True)
+            with mini3:
+                st.markdown("<div class='section-label'>Escenarios</div><b style='color:#0e3b32'>3</b><div class='small-muted'>outliers</div>", unsafe_allow_html=True)
+
+    st.markdown("<div style='height:1.1rem'></div>", unsafe_allow_html=True)
     c1, c2, c3, c4 = st.columns(4)
-    with c1: metric_card("Registros analizados", f"{quality['rows']:,}".replace(",", "."))
-    with c2: metric_card("Productos", str(quality["products"]))
-    with c3: metric_card("Categorías", str(quality["categories"]))
-    with c4: metric_card("Grupos operativos K", str(k))
+    with c1: metric_card("Observaciones", f"{quality['rows']:,}".replace(",", "."), "Precios mayoristas y minoristas")
+    with c2: metric_card("Productos", str(quality["products"]), "Productos agrícolas y de la canasta")
+    with c3: metric_card("Categorías", str(quality["categories"]), "Clasificación del dataset original")
+    with c4: metric_card("K recomendado", str(k), "Tipología operativa seleccionada")
 
-    st.subheader("El pulso de la canasta")
-    left, right = st.columns([1.45, 1])
-    with left:
-        monthly = pd.DataFrame(ANALYSIS["indexSeries"]["overall"])
-        monthly["Mes"] = pd.to_datetime(monthly["month"])
-        fig = px.area(monthly, x="Mes", y="value", markers=True, title="Índice mensual de precios minoristas · Base 100")
-        fig.update_traces(line_color="#237052", fillcolor="rgba(35,112,82,.14)")
-        fig.update_layout(height=340, margin=dict(l=10,r=10,t=50,b=10), yaxis_title="Índice", xaxis_title="")
-        st.plotly_chart(fig, use_container_width=True)
-    with right:
-        cluster_df = pd.DataFrame({"Perfil": [cluster_label(i, k) for i in range(k)], "Productos": [int(counts.get(i, 0)) for i in range(k)]})
-        fig = px.bar(cluster_df, x="Productos", y="Perfil", orientation="h", text="Productos", title="Tipología base K-Means · K=4")
-        fig.update_traces(marker_color="#47866a", textposition="outside")
-        fig.update_layout(height=340, margin=dict(l=10,r=20,t=50,b=10), xaxis_title="Productos", yaxis_title="")
-        st.plotly_chart(fig, use_container_width=True)
-
-    st.subheader("Hallazgos principales")
-    a, b, c = st.columns(3)
+    st.markdown("## Hallazgos principales")
+    a, b, c = st.columns(3, gap="medium")
     with a:
-        st.markdown("<div class='panel'><div class='eyebrow'>Agrupamiento</div><h3>K = 4</h3><p>La tipología operativa distingue canasta estable, volatilidad estacional, volatilidad de corto plazo y casos extremos.</p></div>", unsafe_allow_html=True)
+        st.markdown("<div class='panel'><div class='section-label'>Agrupamiento</div><h3 style='margin:.3rem 0'>K = 4</h3><p class='small-muted'>La tipología operativa distingue canasta estable, volatilidad estacional, volatilidad de corto plazo y casos extremos.</p></div>", unsafe_allow_html=True)
     with b:
-        st.markdown(f"<div class='panel'><div class='eyebrow'>Validación KNN</div><h3>{pct(scenarios['base']['knn']['byK']['4']['accuracy'])}</h3><p>Exactitud leave-one-out al reproducir las etiquetas de K-Means para K=4.</p></div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='panel'><div class='section-label'>Validación KNN</div><h3 style='margin:.3rem 0'>{pct(base['knn']['byK']['4']['accuracy'])}</h3><p class='small-muted'>Exactitud leave-one-out al reproducir etiquetas de K-Means para K=4.</p></div>", unsafe_allow_html=True)
     with c:
-        st.markdown(f"<div class='panel'><div class='eyebrow'>Estabilidad entre escenarios</div><h3>{stable_count}/51</h3><p>Productos que conservan su grupo en los tres escenarios de tratamiento de atípicos.</p></div>", unsafe_allow_html=True)
-    st.markdown("<div class='warn'><b>Lectura crítica:</b> la partición fina de cuatro grupos es sensible a los valores atípicos. La solución también reporta K=2 como estructura gruesa más robusta.</div>", unsafe_allow_html=True)
-    st.caption("Los resultados mostrados proceden del pipeline reproducible publicado en el repositorio de origen. Esta interfaz Streamlit los presenta y permite explorarlos; no recalcula automáticamente el pipeline de entrenamiento.")
+        st.markdown(f"<div class='panel'><div class='section-label'>Estabilidad global</div><h3 style='margin:.3rem 0'>{stable_count}/51</h3><p class='small-muted'>Productos que conservan su grupo en los tres escenarios de tratamiento de atípicos.</p></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:.7rem'></div><div class='warn'><b>Lectura crítica.</b> La partición fina de cuatro grupos es sensible a los valores atípicos. La solución también reporta K=2 como una estructura gruesa más robusta.</div>", unsafe_allow_html=True)
+
+    st.markdown("## Ruta del caso")
+    route = [
+        ("02", "Contexto", "Problema analítico, fuente y preguntas de investigación."),
+        ("03", "Datos", "Explora productos, precios y calidad del dataset."),
+        ("04", "Metodología", "Preprocesamiento, variables y tratamiento de outliers."),
+        ("05", "Clustering", "Compara K-Means, AGNES, KNN y el número de grupos."),
+        ("06", "Sensibilidad", "Inspecciona estabilidad y cambios de asignación."),
+        ("07", "Conclusiones", "Hallazgos, limitaciones y arquitectura de despliegue."),
+    ]
+    cards = st.columns(3, gap="medium")
+    for idx, (num, name, desc) in enumerate(route):
+        with cards[idx % 3]:
+            st.markdown(f"<div class='panel' style='margin-bottom:.8rem;min-height:130px'><div class='section-label'>CAPÍTULO {num}</div><h3 style='margin:.35rem 0'>{name}</h3><p class='small-muted'>{desc}</p></div>", unsafe_allow_html=True)
+    st.caption("Los resultados mostrados proceden del pipeline reproducible publicado en el repositorio de origen. Esta interfaz Streamlit presenta y permite explorar esos resultados; no reentrena automáticamente los modelos al cambiar los controles.")
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CONTEXTO
